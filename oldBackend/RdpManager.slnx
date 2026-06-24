@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="RdpManager.Api/RdpManager.Api.csproj" />
+  <Project Path="RdpManager.Core/RdpManager.Core.csproj" />
+  <Project Path="RdpManager.Infrastructure/RdpManager.Infrastructure.csproj" />
+  <Project Path="RdpManager.Tests/RdpManager.Tests.csproj" />
+</Solution>

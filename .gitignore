@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/TestResults/
+frontend/node_modules/
+frontend/dist/
+backend/RdpManager.Api/wwwroot/
+artifacts/
+tmp/*
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.env
+.env.local
