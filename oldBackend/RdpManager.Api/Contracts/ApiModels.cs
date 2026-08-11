@@ -91,6 +91,7 @@ public sealed class AppSettingsResponse
     public string? CustomBinaryPath { get; set; }
     public bool OpenBrowserOnStart { get; set; }
     public string FrontendUrl { get; set; } = string.Empty;
+    public string Platform { get; set; } = string.Empty;
     public BinaryResolutionResult BinaryStatus { get; set; } = new(string.Empty, null, false, string.Empty, []);
 }
 

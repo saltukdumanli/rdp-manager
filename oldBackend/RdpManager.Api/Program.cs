@@ -7,6 +7,7 @@ using RdpManager.Api.Contracts;
 using RdpManager.Core.Entities;
 using RdpManager.Core.Enums;
 using RdpManager.Core.Interfaces;
+using RdpManager.Core.Models;
 using RdpManager.Infrastructure;
 using RdpManager.Infrastructure.Data;
 
@@ -79,7 +80,12 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }));
-app.MapGet("/api/runtime", () => Results.Ok(new { apiBaseUrl = apiUrl.TrimEnd('/') }));
+app.MapGet("/api/runtime", () => Results.Ok(new
+{
+    apiBaseUrl = apiUrl.TrimEnd('/'),
+    platform = CurrentPlatform(),
+    rdpClient = OperatingSystem.IsWindows() ? "mstsc" : "freerdp"
+}));
 
 app.MapGet("/api/connections", async (
     RdpManagerDbContext db,
@@ -307,8 +313,8 @@ app.MapGet("/api/settings", async (
     CancellationToken cancellationToken) =>
 {
     var settings = await settingsService.GetAsync(cancellationToken);
-    var binary = await binaryResolver.ResolveAsync(cancellationToken);
-    return Results.Ok(settings.ToResponse(binary));
+    var binary = await GetRdpClientStatusAsync(binaryResolver, cancellationToken);
+    return Results.Ok(settings.ToResponse(binary, CurrentPlatform()));
 });
 
 app.MapPut("/api/settings", async (
@@ -318,8 +324,8 @@ app.MapPut("/api/settings", async (
     CancellationToken cancellationToken) =>
 {
     var settings = await settingsService.UpdateAsync(request.ToState(), cancellationToken);
-    var binary = await binaryResolver.ResolveAsync(cancellationToken);
-    return Results.Ok(settings.ToResponse(binary));
+    var binary = await GetRdpClientStatusAsync(binaryResolver, cancellationToken);
+    return Results.Ok(settings.ToResponse(binary, CurrentPlatform()));
 });
 
 app.MapGet("/api/monitors", async (IFreeRdpMonitorDetector detector, CancellationToken cancellationToken)
@@ -1097,6 +1103,71 @@ static async Task ApplyCredentialAsync(Connection connection, UpsertConnectionRe
         await credentialStore.DeletePasswordAsync(connection.CredentialKey, connection.Username, cancellationToken);
         connection.CredentialKey = null;
     }
+}
+
+static async Task<BinaryResolutionResult> GetRdpClientStatusAsync(IFreeRdpBinaryResolver binaryResolver, CancellationToken cancellationToken)
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        return await binaryResolver.ResolveAsync(cancellationToken);
+    }
+
+    var checkedPaths = new List<string>();
+    var executable = ResolveWindowsExecutable("mstsc.exe", checkedPaths);
+    return executable is null
+        ? new BinaryResolutionResult(
+            "mstsc.exe",
+            null,
+            false,
+            "Windows Remote Desktop client (mstsc.exe) was not found.",
+            checkedPaths)
+        : new BinaryResolutionResult("mstsc.exe", executable, true, string.Empty, checkedPaths);
+}
+
+static string CurrentPlatform()
+{
+    if (OperatingSystem.IsWindows())
+    {
+        return "windows";
+    }
+
+    if (OperatingSystem.IsMacOS())
+    {
+        return "macos";
+    }
+
+    if (OperatingSystem.IsLinux())
+    {
+        return "linux";
+    }
+
+    return "unknown";
+}
+
+static string? ResolveWindowsExecutable(string executableName, List<string> checkedPaths)
+{
+    var pathValue = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+    var candidateDirectories = pathValue
+        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToList();
+
+    var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+    if (!string.IsNullOrWhiteSpace(systemDirectory))
+    {
+        candidateDirectories.Add(systemDirectory);
+    }
+
+    foreach (var directory in candidateDirectories.Distinct(StringComparer.OrdinalIgnoreCase))
+    {
+        var candidate = Path.Combine(directory, executableName);
+        checkedPaths.Add(candidate);
+        if (File.Exists(candidate))
+        {
+            return candidate;
+        }
+    }
+
+    return null;
 }
 
 static async Task MaybeOpenBrowserAsync(WebApplication app)

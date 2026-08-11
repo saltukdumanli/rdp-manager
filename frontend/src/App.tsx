@@ -572,7 +572,7 @@ function RdpManagerApp() {
       if (result.errorMessage) {
         message.error(result.errorMessage)
       } else {
-        message.success(`FreeRDP ${result.status.toLowerCase()}`)
+        message.success(`RDP ${result.status.toLowerCase()}`)
       }
       await refresh()
     } catch (error) {
@@ -2324,6 +2324,10 @@ function buildCommandPreview(values: UpsertConnectionRequest | undefined, settin
     return args.join(' ')
   }
 
+  if (settings?.platform === 'windows') {
+    return buildWindowsNativeRdpPreview(form)
+  }
+
   const binary =
     settings?.freeRdpBinaryName === 'custom'
       ? settings.customBinaryPath || 'custom-freerdp'
@@ -2372,6 +2376,31 @@ function buildCommandPreview(values: UpsertConnectionRequest | undefined, settin
     args.push(display.customArguments)
   }
   return [binary, ...args].join(' ')
+}
+
+function buildWindowsNativeRdpPreview(form: UpsertConnectionRequest) {
+  const fileName = `${sanitizeWindowsPreviewFileName(form.name || form.host || 'connection')}.rdp`
+  const details = [`full address: ${form.host || 'HOST'}:${form.port || 3389}`]
+  const display = form.displaySettings
+
+  if (display.displayMode === 'AllMonitors') {
+    details.push('use multimon: 1')
+  }
+
+  if (display.displayMode === 'SelectedMonitors' && display.selectedMonitorIds.length > 0) {
+    details.push(`selectedmonitors: ${display.selectedMonitorIds.join(',')}`)
+  }
+
+  return `mstsc.exe "%TEMP%\\RdpManager\\${fileName}" (${details.join('; ')})`
+}
+
+function sanitizeWindowsPreviewFileName(value: string) {
+  const invalidCharacters = new Set(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+  const sanitized = [...value]
+    .map((character) => invalidCharacters.has(character) || character.charCodeAt(0) < 32 ? '_' : character)
+    .join('')
+    .trim()
+  return sanitized || 'connection'
 }
 
 function monitorSortX(monitor: MonitorInfo) {

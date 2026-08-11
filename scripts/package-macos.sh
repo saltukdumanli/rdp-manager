@@ -23,6 +23,8 @@ APP_RESOURCES_DIR="$APP_CONTENTS_DIR/Resources"
 APP_API_DIR="$APP_RESOURCES_DIR/RdpManager.Api"
 APP_BIN_DIR="$APP_RESOURCES_DIR/bin"
 APP_LIB_DIR="$APP_RESOURCES_DIR/lib"
+APP_OPENSSL_MODULES_DIR="$APP_LIB_DIR/ossl-modules"
+APP_OPENSSL_CONF="$APP_RESOURCES_DIR/openssl.cnf"
 APP_FRONTEND_DIR="$APP_RESOURCES_DIR/frontend"
 APP_MACOS_DIR="$APP_CONTENTS_DIR/MacOS"
 APP_EXECUTABLE="$APP_MACOS_DIR/$APP_NAME"
@@ -232,6 +234,59 @@ patch_macho_references() {
   done < <(otool -L "$item" 2>/dev/null | awk 'NR > 1 { print $1 }')
 }
 
+bundle_openssl_modules() {
+  local module_sources=()
+  if [ -n "${OPENSSL_MODULES_DIR:-}" ]; then
+    module_sources+=("$OPENSSL_MODULES_DIR")
+  fi
+
+  local openssl_prefix
+  openssl_prefix="$(brew --prefix openssl@3 2>/dev/null || true)"
+  [ -n "$openssl_prefix" ] && module_sources+=("$openssl_prefix/lib/ossl-modules")
+  module_sources+=(
+    "/opt/homebrew/opt/openssl@3/lib/ossl-modules"
+    "/usr/local/opt/openssl@3/lib/ossl-modules"
+  )
+
+  local source_dir=""
+  local candidate
+  for candidate in "${module_sources[@]}"; do
+    if [ -f "$candidate/legacy.dylib" ]; then
+      source_dir="$candidate"
+      break
+    fi
+  done
+
+  if [ -z "$source_dir" ]; then
+    echo "Warning: OpenSSL legacy provider was not found; NLA/NTLM may fail." >&2
+    return
+  fi
+
+  mkdir -p "$APP_OPENSSL_MODULES_DIR"
+  cp -f "$source_dir"/*.dylib "$APP_OPENSSL_MODULES_DIR/"
+  chmod u+w "$APP_OPENSSL_MODULES_DIR"/*.dylib
+  copy_macho_dependency_tree "$APP_OPENSSL_MODULES_DIR"/*.dylib
+
+  cat > "$APP_OPENSSL_CONF" <<'OPENSSL_CONF'
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+legacy = legacy_sect
+
+[default_sect]
+activate = 1
+
+[legacy_sect]
+activate = 1
+OPENSSL_CONF
+
+  echo "Bundled OpenSSL providers from $source_dir"
+}
+
 bundle_freerdp() {
   mkdir -p "$APP_BIN_DIR" "$APP_LIB_DIR"
 
@@ -273,20 +328,21 @@ bundle_freerdp() {
   echo "Bundling FreeRDP binaries:"
   printf '  %s\n' "${copied[@]}"
   copy_macho_dependency_tree "${copied[@]}"
+  bundle_openssl_modules
 
   local macho
-  for macho in "$APP_BIN_DIR"/* "$APP_LIB_DIR"/*.dylib; do
+  while IFS= read -r macho; do
     [ -f "$macho" ] || continue
     patch_macho_references "$macho"
-  done
+  done < <(find "$APP_BIN_DIR" "$APP_LIB_DIR" -type f)
 }
 
 sign_bundled_macho_files() {
   local item
-  for item in "$APP_BIN_DIR"/* "$APP_LIB_DIR"/*.dylib; do
+  while IFS= read -r item; do
     [ -f "$item" ] || continue
     codesign --force --sign - "$item" >/dev/null 2>&1 || true
-  done
+  done < <(find "$APP_BIN_DIR" "$APP_LIB_DIR" -type f)
 }
 
 echo "Creating app bundle..."
@@ -673,6 +729,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let frontendServer = resources.appendingPathComponent("frontend-server.py")
         let bundledBinDirectory = resources.appendingPathComponent("bin")
         let bundledLibDirectory = resources.appendingPathComponent("lib")
+        let bundledOpenSslModulesDirectory = bundledLibDirectory.appendingPathComponent("ossl-modules")
+        let bundledOpenSslConfig = resources.appendingPathComponent("openssl.cnf")
         let uiPort = uiURL.port ?? 5173
 
         var environment = ProcessInfo.processInfo.environment
@@ -682,6 +740,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         environment["RDP_MANAGER_OPEN_BROWSER"] = "false"
         environment["PATH"] = prependPath(bundledBinDirectory.path, to: environment["PATH"])
         environment["DYLD_LIBRARY_PATH"] = prependPath(bundledLibDirectory.path, to: environment["DYLD_LIBRARY_PATH"])
+        environment["OPENSSL_MODULES"] = bundledOpenSslModulesDirectory.path
+        environment["OPENSSL_CONF"] = bundledOpenSslConfig.path
 
         let api = Process()
         api.executableURL = apiExecutable

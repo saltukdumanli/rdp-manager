@@ -42,35 +42,11 @@ DOTNET_CLI_USE_MSBUILD_SERVER=0 dotnet publish "$API_PROJECT" \
 
 cp -R "$PUBLISH_DIR/." "$PACKAGE_DIR/"
 
-if [ -n "${FREERDP_WINDOWS_DIR:-}" ]; then
-  if [ ! -d "$FREERDP_WINDOWS_DIR" ]; then
-    echo "FREERDP_WINDOWS_DIR does not exist: $FREERDP_WINDOWS_DIR" >&2
-    exit 1
-  fi
-
-  echo "Copying Windows FreeRDP bundle from $FREERDP_WINDOWS_DIR..."
-  mkdir -p "$PACKAGE_DIR/freerdp"
-  cp -R "$FREERDP_WINDOWS_DIR/." "$PACKAGE_DIR/freerdp/"
-else
-  echo "Warning: Windows FreeRDP binaries were not bundled." >&2
-  echo "Set FREERDP_WINDOWS_DIR=/path/to/windows/freerdp to include wfreerdp.exe and its DLLs." >&2
-fi
-
 cat > "$PACKAGE_DIR/Start-RdpManager.ps1" <<'POWERSHELL'
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Api = Join-Path $Root "RdpManager.Api.exe"
-$FreeRdpRoot = Join-Path $Root "freerdp"
-$FreeRdpBin = Join-Path $FreeRdpRoot "bin"
-
-if (Test-Path $FreeRdpRoot) {
-  $env:PATH = "$FreeRdpRoot;$env:PATH"
-}
-
-if (Test-Path $FreeRdpBin) {
-  $env:PATH = "$FreeRdpBin;$env:PATH"
-}
 
 $DataDir = Join-Path $env:LOCALAPPDATA "RdpManager"
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
@@ -125,8 +101,4 @@ mkdir -p "$ARTIFACTS_DIR"
 echo
 echo "Created: $PACKAGE_DIR"
 echo "Zip: $ZIP_PATH"
-if [ -d "$PACKAGE_DIR/freerdp" ]; then
-  echo "FreeRDP: bundled from $FREERDP_WINDOWS_DIR"
-else
-  echo "FreeRDP: not bundled. Install Windows FreeRDP or rebuild with FREERDP_WINDOWS_DIR."
-fi
+echo "RDP client: native Windows mstsc.exe"

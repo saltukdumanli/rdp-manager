@@ -45,7 +45,10 @@ public static class DependencyInjection
         services.AddScoped<IAppSettingsService, AppSettingsService>();
         services.AddScoped<IFreeRdpBinaryResolver, FreeRdpBinaryResolver>();
         services.AddScoped<IFreeRdpMonitorDetector, FreeRdpMonitorDetector>();
-        services.AddScoped<IConnectionLauncher, FreeRdpProcessLauncher>();
+        services.AddScoped<IConnectionLauncher>(provider =>
+            OperatingSystem.IsWindows()
+                ? ActivatorUtilities.CreateInstance<WindowsNativeRdpProcessLauncher>(provider)
+                : ActivatorUtilities.CreateInstance<FreeRdpProcessLauncher>(provider));
         services.AddScoped<ISshTerminalLauncher, MacOsTerminalSshLauncher>();
 
         return services;

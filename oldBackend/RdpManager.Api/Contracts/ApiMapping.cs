@@ -124,13 +124,14 @@ public static class ApiMapping
             request.OpenBrowserOnStart,
             string.IsNullOrWhiteSpace(request.FrontendUrl) ? "http://localhost:5173" : request.FrontendUrl.Trim());
 
-    public static AppSettingsResponse ToResponse(this AppSettingsState state, BinaryResolutionResult binaryStatus)
+    public static AppSettingsResponse ToResponse(this AppSettingsState state, BinaryResolutionResult binaryStatus, string platform)
         => new()
         {
             FreeRdpBinaryName = state.FreeRdpBinaryName,
             CustomBinaryPath = state.CustomBinaryPath,
             OpenBrowserOnStart = state.OpenBrowserOnStart,
             FrontendUrl = state.FrontendUrl,
+            Platform = platform,
             BinaryStatus = binaryStatus
         };
 

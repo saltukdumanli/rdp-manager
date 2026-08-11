@@ -73,13 +73,7 @@ Windows x64 self-contained backend + UI paketi üretmek için:
 artifacts/windows-x64/RdpManager-win-x64.zip
 ```
 
-Windows paketinde .NET SDK/runtime gerekmez. `Start-RdpManager.cmd` local API'yi başlatır ve tarayıcıda UI'ı açar.
-
-FreeRDP Windows binary'si bu Mac üzerinde otomatik üretilemez. Hazır bir Windows FreeRDP klasörü varsa pakete dahil etmek için:
-
-```bash
-FREERDP_WINDOWS_DIR=/path/to/windows/freerdp ./scripts/package-windows-x64.sh
-```
+Windows paketinde .NET SDK/runtime veya FreeRDP gerekmez. `Start-RdpManager.cmd` local API'yi başlatır ve tarayıcıda UI'ı açar. RDP bağlantıları Windows'un native Remote Desktop Client'ı `mstsc.exe` ile geçici `.rdp` dosyası üzerinden açılır.
 
 ## SQLite DB Path
 

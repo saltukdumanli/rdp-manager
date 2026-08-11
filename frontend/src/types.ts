@@ -81,6 +81,7 @@ export interface AppSettings {
   customBinaryPath?: string | null
   openBrowserOnStart: boolean
   frontendUrl: string
+  platform: string
   binaryStatus: BinaryResolutionResult
 }
 
@@ -91,6 +92,8 @@ export interface HealthResponse {
 
 export interface RuntimeInfo {
   apiBaseUrl: string
+  platform: string
+  rdpClient: string
 }
 
 export interface BinaryResolutionResult {
