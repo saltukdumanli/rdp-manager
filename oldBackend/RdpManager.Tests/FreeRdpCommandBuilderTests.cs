@@ -19,7 +19,7 @@ public sealed class FreeRdpCommandBuilderTests
 
         var command = _builder.Build(connection, "MacFreeRDP");
 
-        command.Arguments.Should().Contain(["/v:192.168.1.50:3389", "/u:testuser", "/dynamic-resolution", "/clipboard"]);
+        command.Arguments.Should().Contain(["/v:192.168.1.50:3389", "/u:testuser", "/dynamic-resolution", "/clipboard:direction-to:all,files-to:all"]);
         command.Arguments.Should().NotContain("/multimon");
         command.Arguments.Should().NotContain("/f");
         command.Arguments.Should().NotContain(argument => argument.StartsWith("/floatbar", StringComparison.Ordinal));
@@ -35,7 +35,7 @@ public sealed class FreeRdpCommandBuilderTests
 
         var command = _builder.Build(connection, "MacFreeRDP");
 
-        command.Arguments.Should().ContainInOrder("/f", "/multimon", "/dynamic-resolution", "/clipboard");
+        command.Arguments.Should().ContainInOrder("/f", "/multimon", "/dynamic-resolution", "/clipboard:direction-to:all,files-to:all");
         command.Arguments.Should().NotContain(argument => argument.StartsWith("/monitors:", StringComparison.Ordinal));
     }
 
@@ -50,7 +50,7 @@ public sealed class FreeRdpCommandBuilderTests
 
         var command = _builder.Build(connection, "MacFreeRDP");
 
-        command.Preview.Should().Be("MacFreeRDP /v:192.168.1.50:3389 /u:testuser /f /floatbar:sticky:on,default:visible,show:fullscreen /multimon /monitors:0,1 /dynamic-resolution /clipboard");
+        command.Preview.Should().Be("MacFreeRDP /v:192.168.1.50:3389 /u:testuser /f /floatbar:sticky:on,default:visible,show:fullscreen /multimon /monitors:0,1 /dynamic-resolution /clipboard:direction-to:all,files-to:all");
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class FreeRdpCommandBuilderTests
 
         var command = _builder.Build(connection, "MacFreeRDP");
 
-        command.Arguments.Should().NotContain("/clipboard");
+        command.Arguments.Should().NotContain(argument => argument.StartsWith("/clipboard", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -105,6 +105,15 @@ public sealed class FreeRdpCommandBuilderTests
 
         disabled.Arguments.Should().NotContain("/cert:ignore");
         enabled.Arguments.Should().Contain("/cert:ignore");
+    }
+
+    [Fact]
+    public void Drive_redirection_uses_home_drive_share()
+    {
+        var command = _builder.Build(CreateConnection(display => display.EnableDriveRedirection = true), "MacFreeRDP");
+
+        command.Arguments.Should().Contain("+home-drive");
+        command.Arguments.Should().NotContain("/drives");
     }
 
     [Fact]

@@ -98,7 +98,7 @@ public sealed class FreeRdpCommandBuilder(IConnectionValidator validator) : IFre
     {
         if (display.EnableClipboard)
         {
-            arguments.Add("/clipboard");
+            arguments.Add("/clipboard:direction-to:all,files-to:all");
         }
 
         if (display.EnableAudio)
@@ -108,7 +108,7 @@ public sealed class FreeRdpCommandBuilder(IConnectionValidator validator) : IFre
 
         if (display.EnableDriveRedirection)
         {
-            arguments.Add("/drives");
+            arguments.Add("+home-drive");
         }
 
         if (display.EnableSmartSizing)

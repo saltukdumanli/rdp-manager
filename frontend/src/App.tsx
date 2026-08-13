@@ -2358,13 +2358,13 @@ function buildCommandPreview(values: UpsertConnectionRequest | undefined, settin
     args.push(`/w:${display.width}`, `/h:${display.height}`)
   }
   if (display.enableClipboard) {
-    args.push('/clipboard')
+    args.push('/clipboard:direction-to:all,files-to:all')
   }
   if (display.enableAudio) {
     args.push('/sound')
   }
   if (display.enableDriveRedirection) {
-    args.push('/drives')
+    args.push('+home-drive')
   }
   if (display.enableSmartSizing) {
     args.push('/smart-sizing')

@@ -14,8 +14,22 @@ public static class FreeRdpArgumentParser
         "/network:wan",
         "/network:broadband",
         "/network:modem",
+        "/clipboard",
+        "/clipboard:direction-to:all",
+        "/clipboard:direction-to:local",
+        "/clipboard:direction-to:remote",
+        "/clipboard:direction-to:off",
+        "/clipboard:direction-to:all,files-to:all",
+        "/clipboard:files-to:all",
+        "/clipboard:files-to:local",
+        "/clipboard:files-to:remote",
+        "/clipboard:files-to:off",
         "+clipboard",
-        "-clipboard"
+        "-clipboard",
+        "+drives",
+        "-drives",
+        "+home-drive",
+        "-home-drive"
     };
 
     private static readonly string[] AllowedPrefixes =
